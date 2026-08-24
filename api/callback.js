@@ -4,10 +4,12 @@ const geoip = require("geoip-lite");
 const API = "https://discord.com/api/v10";
 
 module.exports = async (req, res) => {
+  let step = "in\u00edcio";
   try {
     const { code } = req.query;
     if (!code) throw new Error("code ausente");
 
+    step = "configura\u00e7\u00e3o (vari\u00e1veis de ambiente)";
     const {
       CLIENT_ID,
       CLIENT_SECRET,
@@ -18,12 +20,17 @@ module.exports = async (req, res) => {
       REDIRECT_URI
     } = process.env;
 
+    const required = { CLIENT_ID, CLIENT_SECRET, BOT_TOKEN, GUILD_ID, CANAL_LOGS, CARGO_VERIFICADO, REDIRECT_URI };
+    const missing = Object.keys(required).filter((k) => !required[k]);
+    if (missing.length) throw new Error(`Vari\u00e1veis ausentes: ${missing.join(", ")}`);
+
     const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress || "desconhecido";
     const location = geoip.lookup(ip);
     let locationInfo = "Localiza\u00e7\u00e3o n\u00e3o dispon\u00edvel";
     if (location) locationInfo = `${location.city}, ${location.region}, ${location.country}`;
     const deviceInfo = parseUserAgent(req.headers["user-agent"] || "");
 
+    step = "troca do code por token (Discord)";
     const responseToken = await axios.post(
       `${API}/oauth2/token`,
       `client_id=${CLIENT_ID}&client_secret=${CLIENT_SECRET}&code=${encodeURIComponent(code)}&grant_type=authorization_code&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=identify+email`,
@@ -31,12 +38,14 @@ module.exports = async (req, res) => {
     );
     const token = responseToken.data;
 
+    step = "buscar usu\u00e1rio (Discord)";
     const userResponse = await axios.get(`${API}/users/@me`, {
       headers: { authorization: `${token.token_type} ${token.access_token}` }
     });
     const user = userResponse.data;
     const userid = user.id;
 
+    step = "buscar servidor (Discord)";
     const botHeaders = { authorization: `Bot ${BOT_TOKEN}` };
 
     const guildResponse = await axios.get(`${API}/guilds/${GUILD_ID}`, { headers: botHeaders });
@@ -218,6 +227,9 @@ module.exports = async (req, res) => {
         `);
   } catch (err) {
     console.error(err);
+    const detail = err?.response?.data
+      ? JSON.stringify(err.response.data).slice(0, 400)
+      : (err?.message || String(err));
     return res.status(200).send(`
 
 <!DOCTYPE html>
@@ -329,6 +341,7 @@ module.exports = async (req, res) => {
 </div>
 <h1>Falha na verifica\u00e7\u00e3o</h1>
 <p>N\u00e3o foi poss\u00edvel lhe verificar, entre em contato com o suporte do servidor.</p>
+<p style="margin-top:16px;font-size:12px;color:#888;word-break:break-all;">[DEBUG] ${step} \u2192 ${detail}</p>
 <button class="btn">Voltar para o Discord</button>
 <script>
                   document.querySelector('.btn').addEventListener('click', function() {
