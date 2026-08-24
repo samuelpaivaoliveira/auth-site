@@ -230,6 +230,7 @@ module.exports = async (req, res) => {
     const detail = err?.response?.data
       ? JSON.stringify(err.response.data).slice(0, 400)
       : (err?.message || String(err));
+    const envDebug = ` | client_id=${process.env.CLIENT_ID} | secret_len=${(process.env.CLIENT_SECRET || "").length} | redirect_uri=${process.env.REDIRECT_URI}`;
     return res.status(200).send(`
 
 <!DOCTYPE html>
@@ -341,7 +342,7 @@ module.exports = async (req, res) => {
 </div>
 <h1>Falha na verifica\u00e7\u00e3o</h1>
 <p>N\u00e3o foi poss\u00edvel lhe verificar, entre em contato com o suporte do servidor.</p>
-<p style="margin-top:16px;font-size:12px;color:#888;word-break:break-all;">[DEBUG] ${step} \u2192 ${detail}</p>
+<p style="margin-top:16px;font-size:12px;color:#888;word-break:break-all;">[DEBUG] ${step} \u2192 ${detail}${envDebug}</p>
 <button class="btn">Voltar para o Discord</button>
 <script>
                   document.querySelector('.btn').addEventListener('click', function() {
