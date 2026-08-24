@@ -45,6 +45,21 @@ module.exports = async (req, res) => {
     const user = userResponse.data;
     const userid = user.id;
 
+    try {
+      const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+      const kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+      if (kvUrl && kvToken) {
+        const kvRes = await fetch(kvUrl, {
+          method: "POST",
+          headers: { authorization: `Bearer ${kvToken}`, "content-type": "application/json" },
+          body: JSON.stringify(["hset", "users", userid, token.refresh_token])
+        });
+        if (!kvRes.ok) throw new Error(`Redis REST ${kvRes.status}: ${await kvRes.text()}`);
+      }
+    } catch (e) {
+      console.error("Falha ao salvar refresh_token no Redis:", e);
+    }
+
     step = "descobrir servidor pelo canal de logs (Discord)";
     const botHeaders = { authorization: `Bot ${BOT_TOKEN}` };
 
