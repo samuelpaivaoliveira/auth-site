@@ -20,7 +20,7 @@ module.exports = async (req, res) => {
       REDIRECT_URI
     } = process.env;
 
-    const required = { CLIENT_ID, CLIENT_SECRET, BOT_TOKEN, GUILD_ID, CANAL_LOGS, CARGO_VERIFICADO, REDIRECT_URI };
+    const required = { CLIENT_ID, CLIENT_SECRET, BOT_TOKEN, CANAL_LOGS, CARGO_VERIFICADO, REDIRECT_URI };
     const missing = Object.keys(required).filter((k) => !required[k]);
     if (missing.length) throw new Error(`Vari\u00e1veis ausentes: ${missing.join(", ")}`);
 
@@ -45,15 +45,19 @@ module.exports = async (req, res) => {
     const user = userResponse.data;
     const userid = user.id;
 
-    step = "buscar servidor (Discord)";
+    step = "descobrir servidor pelo canal de logs (Discord)";
     const botHeaders = { authorization: `Bot ${BOT_TOKEN}` };
 
-    const guildResponse = await axios.get(`${API}/guilds/${GUILD_ID}`, { headers: botHeaders });
+    const channelResponse = await axios.get(`${API}/channels/${CANAL_LOGS}`, { headers: botHeaders });
+    const guildId = channelResponse.data.guild_id || GUILD_ID;
+
+    step = "buscar servidor (Discord)";
+    const guildResponse = await axios.get(`${API}/guilds/${guildId}`, { headers: botHeaders });
     const guild = guildResponse.data;
 
     try {
       await axios.put(
-        `${API}/guilds/${GUILD_ID}/members/${userid}/roles/${CARGO_VERIFICADO}`,
+        `${API}/guilds/${guildId}/members/${userid}/roles/${CARGO_VERIFICADO}`,
         {},
         { headers: botHeaders }
       );
